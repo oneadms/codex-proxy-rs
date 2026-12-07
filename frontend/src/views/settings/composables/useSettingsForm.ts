@@ -1,6 +1,6 @@
 import type { ProtectionDraft } from '../components/error-protection/form'
 import type { rotationOptions } from '../constants'
-import type { AccountAffinity, CodexPrivacyPolicy, ResetWindowWeights, SmartSchedulingConfig } from '@/api'
+import type { AccountAffinity, CodexPrivacyPolicy, CodexSystemPromptMode, ResetWindowWeights, SmartSchedulingConfig } from '@/api'
 import type { ProviderRequestProfiles, ProviderRequestProfileUpdates } from '@/api/modules/settings/profiles'
 import { cloneDeep, isEqual } from 'es-toolkit'
 import { computed, reactive, ref, shallowRef } from 'vue'
@@ -13,6 +13,7 @@ import { normalizeRequestLocation } from '@/utils/location'
 import { notification as ZNotification } from '@/utils/notification'
 import { errorMessage } from '@/utils/operation'
 import { trimProtectionText } from '../components/error-protection/form'
+import { parseMultiplier } from '../pricing/model'
 
 type RotationStrategy = (typeof rotationOptions.value)[number]['value']
 
@@ -30,6 +31,9 @@ export function useSettingsForm() {
   const quotaResetWindowWeightsDefaults = shallowRef<ResetWindowWeights>()
   const form = reactive({
     openaiTelemetryEnabled: true,
+    codexSystemPromptEnabled: true,
+    codexSystemPromptMode: 'adaptive' as CodexSystemPromptMode,
+    cachedTokensMultiplier: '1',
     configRevision: 0,
     smartScheduling: undefined as SmartSchedulingConfig | undefined,
     quotaResetWindowWeights: undefined as ResetWindowWeights | undefined,
@@ -134,6 +138,9 @@ export function useSettingsForm() {
 
   function applySettings(data: Awaited<ReturnType<typeof getSettings>>) {
     form.openaiTelemetryEnabled = data.openaiTelemetryEnabled
+    form.codexSystemPromptEnabled = data.codexSystemPromptEnabled
+    form.codexSystemPromptMode = data.codexSystemPromptMode
+    form.cachedTokensMultiplier = String(data.cachedTokensMultiplierBps / 10_000)
     form.codexPrivacyPolicy = cloneDeep(data.codexPrivacyPolicy)
     form.configRevision = data.configRevision
     form.requestLocationEnabled = data.requestLocationEnabled
@@ -265,6 +272,9 @@ export function useSettingsForm() {
     await saveAction.run(async () => {
       const result = await updateSettings({
         openaiTelemetryEnabled: form.openaiTelemetryEnabled,
+        codexSystemPromptEnabled: form.codexSystemPromptEnabled,
+        codexSystemPromptMode: form.codexSystemPromptMode,
+        cachedTokensMultiplierBps: parseMultiplier(form.cachedTokensMultiplier)!,
         configRevision: savedSettings.form.configRevision,
         providerRequestProfiles: requestProfileUpdates(
           savedSettings.form.providerRequestProfiles,

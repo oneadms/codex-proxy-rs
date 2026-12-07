@@ -341,6 +341,21 @@
     "advanceUsageTimeMinutes": "Advance usage time (min)",
     "resetCardAdvanceTime": "Reset card advance time",
     "remainingWeeklyQuotaLimit": "Remaining weekly quota limit (%)",
+    "cacheUsage": {
+      "title": "Downstream cache usage",
+      "multiplier": "Reported cached token multiplier",
+      "help": "Use 0.5 to report half the cached tokens to clients while the gateway bills using upstream usage",
+      "invalidMultiplier": "Enter a multiplier from 0 to 1 with up to four decimal places"
+    },
+    "codexSystemPrompt": {
+      "title": "Codex system prompt",
+      "description": "Control the default system prompt sent to Codex upstream",
+      "enabled": "Enable system prompt rewriting",
+      "mode": "Rewrite mode",
+      "adaptive": "Adaptive",
+      "force": "Force rewrite",
+      "help": "Adaptive mode adds the prompt only when the request has no system prompt. Force rewrite replaces existing system prompts"
+    },
     "responseLimit": {
       "requestBodyLimit": "Request body limit",
       "description": "Limit decompressed request bodies for the Responses API",

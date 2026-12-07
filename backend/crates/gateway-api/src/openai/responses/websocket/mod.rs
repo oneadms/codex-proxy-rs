@@ -324,6 +324,11 @@ async fn serve_responses_websocket(socket: Socket, session: ResponsesWebSocketSe
         };
         let prepared = prepared.with_connection_cancellation(cancellation.clone());
         let request_id = Arc::<str>::from(prepared.request_id().to_string());
+        let multiplier_bps = prepared
+            .client()
+            .snapshot()
+            .settings()
+            .cached_tokens_multiplier_bps();
         response_control = prepared.response_control();
         let capture = new_replay_capture();
         let validation = ResponseValidationFacts::default();
@@ -407,6 +412,11 @@ async fn serve_responses_websocket(socket: Socket, session: ResponsesWebSocketSe
                 continue;
             }
         };
+        let response = crate::openai::generation::cache_usage::project_cached_usage(
+            response,
+            crate::openai::generation::GenerationProtocol::Responses,
+            multiplier_bps,
+        );
         let outcome = forward_response(
             &mut connection,
             response,

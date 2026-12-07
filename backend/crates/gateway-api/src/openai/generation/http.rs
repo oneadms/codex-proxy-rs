@@ -92,6 +92,11 @@ pub(crate) async fn execute_prepared_generation(
     } = request;
     let (client_ip, user_agent) = request_client_context(&headers, peer_address);
     let protocol = GenerationProtocol::from_request(&decoded);
+    let multiplier_bps = prepared
+        .client()
+        .snapshot()
+        .settings()
+        .cached_tokens_multiplier_bps();
     let stream = decoded.metadata().stream();
     let transport = if stream {
         ClientTransport::HttpSse
@@ -227,6 +232,8 @@ pub(crate) async fn execute_prepared_generation(
                     Some(adapter) => (adapter.wrap)(response),
                     None => response,
                 };
+                let response =
+                    super::cache_usage::project_cached_usage(response, protocol, multiplier_bps);
                 into_http_response(response, expected, protocol.wire()).await
             }
             Err(error) => error_response(error),

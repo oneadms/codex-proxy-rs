@@ -137,6 +137,9 @@ pub struct PrivacyPreviewResult {
 #[serde(deny_unknown_fields)]
 pub struct RuntimeSettings {
     pub openai_telemetry_enabled: bool,
+    pub codex_system_prompt_enabled: bool,
+    pub codex_system_prompt_mode: CodexSystemPromptMode,
+    pub cached_tokens_multiplier_bps: u32,
     pub codex_privacy_policy: CodexPrivacyPolicy,
     pub request_location_enabled: bool,
     pub request_location: RequestLocation,
@@ -180,6 +183,9 @@ pub struct RuntimeSettings {
 #[serde(deny_unknown_fields)]
 pub struct ReplaceRuntimeSettings {
     pub openai_telemetry_enabled: bool,
+    pub codex_system_prompt_enabled: bool,
+    pub codex_system_prompt_mode: CodexSystemPromptMode,
+    pub cached_tokens_multiplier_bps: u32,
     pub codex_privacy_policy: CodexPrivacyPolicy,
     pub request_location_enabled: bool,
     pub request_location: RequestLocation,
@@ -231,6 +237,14 @@ pub struct AdminApiKeyMutation {
 pub struct RegeneratedAdminApiKey {
     pub mutation: AdminApiKeyMutation,
     pub key: String,
+}
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CodexSystemPromptMode {
+    /// 没有下游提示词时补充默认提示词
+    Adaptive,
+    /// 无论下游是否提供提示词都使用默认提示词
+    Force,
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
@@ -394,6 +408,9 @@ impl From<RuntimeSettings> for ReplaceRuntimeSettings {
     fn from(settings: RuntimeSettings) -> Self {
         Self {
             openai_telemetry_enabled: settings.openai_telemetry_enabled,
+            codex_system_prompt_enabled: settings.codex_system_prompt_enabled,
+            codex_system_prompt_mode: settings.codex_system_prompt_mode,
+            cached_tokens_multiplier_bps: settings.cached_tokens_multiplier_bps,
             codex_privacy_policy: settings.codex_privacy_policy,
             request_location_enabled: settings.request_location_enabled,
             request_location: settings.request_location,

@@ -1,6 +1,62 @@
 //! 下游客户端模型请求正文的 Codex 协议兼容
 
+use gateway_core::settings::CodexSystemPromptMode;
 use serde_json::{Map, Value, json};
+
+/// Codex 官方协议使用的基础系统提示词
+pub(crate) const CODEX_SYSTEM_PROMPT: &str = "You are Codex, a coding agent. Follow the user's instructions and use the available tools to complete software engineering tasks. Inspect relevant files before editing, preserve unrelated changes, and verify the result.";
+
+/// 按运行设置处理 Codex 出站请求的系统提示词
+pub(crate) fn apply_codex_system_prompt(
+    body: &mut Map<String, Value>,
+    enabled: bool,
+    mode: CodexSystemPromptMode,
+) {
+    if !enabled {
+        return;
+    }
+    if matches!(mode, CodexSystemPromptMode::Force) {
+        remove_input_system_messages(body);
+        body.insert(
+            "instructions".to_owned(),
+            Value::String(CODEX_SYSTEM_PROMPT.to_owned()),
+        );
+        return;
+    }
+    let has_instructions = body
+        .get("instructions")
+        .and_then(Value::as_str)
+        .is_some_and(|value| !value.trim().is_empty());
+    let has_input_instructions = body
+        .get("input")
+        .and_then(Value::as_array)
+        .is_some_and(|input| {
+            input.iter().any(|item| {
+                matches!(
+                    item.get("role").and_then(Value::as_str),
+                    Some("system" | "developer")
+                )
+            })
+        });
+    if !has_instructions && !has_input_instructions {
+        body.insert(
+            "instructions".to_owned(),
+            Value::String(CODEX_SYSTEM_PROMPT.to_owned()),
+        );
+    }
+}
+
+fn remove_input_system_messages(body: &mut Map<String, Value>) {
+    let Some(input) = body.get_mut("input").and_then(Value::as_array_mut) else {
+        return;
+    };
+    input.retain(|item| {
+        !matches!(
+            item.get("role").and_then(Value::as_str),
+            Some("system" | "developer")
+        )
+    });
+}
 
 /// 非官方客户端及跨客户端历史回填的兼容入口；调用方必须已选定 Codex/OAuth 上游
 /// 只处理已验证被拒绝的字段，不根据客户端品牌推断整份历史是否合法
@@ -122,5 +178,80 @@ pub(crate) fn normalize_codex_request_body(body: &mut Map<String, Value>) {
         "prompt_cache_retention",
     ] {
         body.shift_remove(field);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn disabled_system_prompt_rewrite_preserves_the_body() {
+        let mut body: Map<String, Value> = serde_json::from_value(json!({
+            "instructions": "Keep the original instructions",
+            "input": [{"type": "message", "role": "developer", "content": []}],
+        }))
+        .unwrap();
+        let original = body.clone();
+
+        apply_codex_system_prompt(&mut body, false, CodexSystemPromptMode::Force);
+
+        assert_eq!(body, original);
+    }
+
+    #[test]
+    fn adaptive_mode_adds_instructions_when_no_system_prompt_exists() {
+        let mut body: Map<String, Value> = serde_json::from_value(json!({
+            "input": [{"type": "message", "role": "user", "content": []}],
+        }))
+        .unwrap();
+
+        apply_codex_system_prompt(&mut body, true, CodexSystemPromptMode::Adaptive);
+
+        assert_eq!(body["instructions"], CODEX_SYSTEM_PROMPT);
+    }
+
+    #[test]
+    fn adaptive_mode_preserves_existing_instructions() {
+        let mut body: Map<String, Value> = serde_json::from_value(json!({
+            "instructions": "Use the caller instructions",
+        }))
+        .unwrap();
+
+        apply_codex_system_prompt(&mut body, true, CodexSystemPromptMode::Adaptive);
+
+        assert_eq!(body["instructions"], "Use the caller instructions");
+    }
+
+    #[test]
+    fn adaptive_mode_preserves_input_developer_messages() {
+        let mut body: Map<String, Value> = serde_json::from_value(json!({
+            "input": [{"type": "message", "role": "developer", "content": []}],
+        }))
+        .unwrap();
+        let original = body.clone();
+
+        apply_codex_system_prompt(&mut body, true, CodexSystemPromptMode::Adaptive);
+
+        assert_eq!(body, original);
+    }
+
+    #[test]
+    fn force_mode_replaces_instructions_and_removes_system_messages() {
+        let mut body: Map<String, Value> = serde_json::from_value(json!({
+            "instructions": "Caller instructions",
+            "input": [
+                {"type": "message", "role": "system", "content": []},
+                {"type": "message", "role": "developer", "content": []},
+                {"type": "message", "role": "user", "content": []}
+            ],
+        }))
+        .unwrap();
+
+        apply_codex_system_prompt(&mut body, true, CodexSystemPromptMode::Force);
+
+        assert_eq!(body["instructions"], CODEX_SYSTEM_PROMPT);
+        assert_eq!(body["input"].as_array().unwrap().len(), 1);
+        assert_eq!(body["input"][0]["role"], "user");
     }
 }

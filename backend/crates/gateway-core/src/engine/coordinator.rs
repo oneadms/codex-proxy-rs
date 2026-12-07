@@ -1161,6 +1161,10 @@ where
                 .with_request_profile(self.request_profiles.get(candidate.provider()).cloned())
                 .with_fast_mode(self.plan.fast_mode())
                 .with_openai_telemetry_enabled(self.plan.openai_telemetry_enabled())
+                .with_codex_system_prompt(
+                    self.plan.codex_system_prompt_enabled(),
+                    self.plan.codex_system_prompt_mode(),
+                )
                 .with_pricing(self.plan.pricing())
                 .with_request_location(self.plan.request_location().cloned())
                 .with_privacy(self.plan.privacy())

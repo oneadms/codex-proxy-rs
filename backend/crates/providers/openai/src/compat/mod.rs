@@ -21,7 +21,10 @@ pub(crate) fn normalize_selected_codex_downstream_body(
     responses_lite: bool,
     middleware_headers: &[MiddlewareHeader],
     request_id: &str,
+    system_prompt_enabled: bool,
+    system_prompt_mode: gateway_core::settings::CodexSystemPromptMode,
 ) {
     request::normalize_non_codex_request_body(body);
     search_history::normalize_search_history(body, responses_lite, middleware_headers, request_id);
+    request::apply_codex_system_prompt(body, system_prompt_enabled, system_prompt_mode);
 }

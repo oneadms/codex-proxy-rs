@@ -1054,6 +1054,8 @@ impl CodexProvider {
                 responses_lite,
                 &middleware_headers,
                 context.request_id().as_str(),
+                context.codex_system_prompt_enabled(),
+                context.codex_system_prompt_mode(),
             );
         }
         if let Some(location) = lease

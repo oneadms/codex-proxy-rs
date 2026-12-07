@@ -495,6 +495,7 @@ fn atomic_failure_batch() -> CoordinatedEvent {
                 "response": {
                     "id": "resp_ws_atomic",
                     "status": "failed",
+                    "usage": {"input_tokens": 24, "input_tokens_details": {"cached_tokens": 19}},
                     "error": {
                         "code": "rate_limit_exceeded",
                         "message": "websocket atomic upstream marker"
@@ -515,7 +516,7 @@ fn atomic_failure_batch() -> CoordinatedEvent {
 async fn websocket_atomic_upstream_failure_batch_should_be_forwarded_once() {
     let trace = Arc::new(AtomicFailureTrace::default());
     let execution = Arc::new(AtomicFailureExecution {
-        client: authenticated_client("sk_ws_atomic"),
+        client: crate::openai::authenticated_client_with_cache_multiplier("sk_ws_atomic", 5000),
         trace: Arc::clone(&trace),
         response_headers: Vec::new(),
         fail_before_first_event: false,
@@ -581,6 +582,10 @@ async fn websocket_atomic_upstream_failure_batch_should_be_forwarded_once() {
         .iter()
         .find(|message| message.get("type").and_then(Value::as_str) == Some("response.failed"))
         .expect("upstream failed event");
+    assert_eq!(
+        failed["response"]["usage"],
+        json!({"input_tokens":24,"input_tokens_details":{"cached_tokens":9}})
+    );
     assert_eq!(
         failed
             .pointer("/response/error/message")

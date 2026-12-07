@@ -230,19 +230,19 @@ pub(super) fn authenticated_client_for_provider_with_limit(
         .settings()
         .clone()
         .with_responses_max_decompressed_body_bytes(bytes as u64);
-    let snapshot = snapshot.with_settings(&settings).unwrap();
-    let source = DefaultExecutionService::new(
-        RuntimeSnapshotHandle::new(snapshot),
-        Arc::new(UnusedExecutionStore),
-        ProviderRegistry::default(),
-        Arc::new(UnusedAdmissions),
-        Arc::new(UnusedContinuation),
-        Arc::new(IgnoredClientApiKeyUsage),
-        Arc::new(crate::support::RecordingDiagnostics::default()),
-    );
-    source
-        .authenticate(plaintext)
-        .expect("authenticated client")
+    authenticated_client_from_snapshot(plaintext, snapshot.with_settings(&settings).unwrap())
+}
+
+pub(super) fn authenticated_client_with_cache_multiplier(
+    plaintext: &str,
+    bps: u32,
+) -> AuthenticatedClient {
+    let snapshot = snapshot(plaintext, "openai");
+    let settings = snapshot
+        .settings()
+        .clone()
+        .with_cached_tokens_multiplier_bps(bps);
+    authenticated_client_from_snapshot(plaintext, snapshot.with_settings(&settings).unwrap())
 }
 
 pub(super) fn authenticated_client_with_min_versions(
@@ -261,7 +261,13 @@ pub(super) fn authenticated_client_with_min_versions(
                 }),
                 cli.map(|version| CodexClientVersion::parse(version).expect("CLI min version")),
             ));
-    let snapshot = snapshot.with_settings(&settings).unwrap();
+    authenticated_client_from_snapshot(plaintext, snapshot.with_settings(&settings).unwrap())
+}
+
+fn authenticated_client_from_snapshot(
+    plaintext: &str,
+    snapshot: RuntimeSnapshot,
+) -> AuthenticatedClient {
     let source = DefaultExecutionService::new(
         RuntimeSnapshotHandle::new(snapshot),
         Arc::new(UnusedExecutionStore),

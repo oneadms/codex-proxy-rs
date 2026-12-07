@@ -26,6 +26,7 @@ use super::{api_router, authenticated_client};
 use crate::support::generation::{Finish, Session};
 
 struct Execution {
+    client: AuthenticatedClient,
     session: Mutex<Option<Session>>,
     captured: Mutex<Option<Operation>>,
 }
@@ -33,7 +34,7 @@ struct Execution {
 impl ExecutionService for Execution {
     fn authenticate(&self, key: &str) -> Result<AuthenticatedClient, ClientAuthenticationError> {
         if key == "sk_messages_test" {
-            Ok(authenticated_client(key))
+            Ok(self.client.clone())
         } else {
             Err(ClientAuthenticationError::InvalidKey)
         }
@@ -108,11 +109,64 @@ fn request(path: &str, stream: bool) -> Request<Body> {
 }
 
 async fn fixture(session: Session) -> (axum::Router, Arc<Execution>) {
+    fixture_with_client(session, authenticated_client("sk_messages_test")).await
+}
+
+async fn fixture_with_client(
+    session: Session,
+    client: AuthenticatedClient,
+) -> (axum::Router, Arc<Execution>) {
     let execution = Arc::new(Execution {
+        client,
         session: Mutex::new(Some(session)),
         captured: Mutex::default(),
     });
     (api_router(execution.clone()).await, execution)
+}
+
+#[tokio::test]
+async fn cached_tokens_multiplier_applies_to_messages_json_and_cumulative_sse_usage() {
+    let mut upstream = message();
+    upstream["usage"] = json!({"input_tokens":3,"output_tokens":2,"cache_read_input_tokens":9,"cache_creation_input_tokens":4,
+        "billing_usage":{"source":"claude_messages","claude_usage":{"input_tokens":3,"cache_read_input_tokens":9,"cache_creation_input_tokens":4}}});
+    let mut expected = upstream["usage"].clone();
+    expected["cache_read_input_tokens"] = json!(4);
+    expected["billing_usage"]["claude_usage"]["cache_read_input_tokens"] = json!(4);
+    for streaming in [false, true] {
+        let session = Session::new(vec![ProviderEvent::wire(
+            ProtocolWireEvent::raw_json("anthropic", upstream.to_string().into()).unwrap(),
+        )]);
+        let client = super::authenticated_client_with_cache_multiplier("sk_messages_test", 5000);
+        let (router, _) = fixture_with_client(session, client).await;
+        let response = router
+            .oneshot(request("/v1/messages", streaming))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        if streaming {
+            let events: Vec<Value> = gateway_protocol::openai::sse::parse_sse_events(
+                std::str::from_utf8(&bytes).unwrap(),
+            )
+            .unwrap()
+            .into_iter()
+            .map(|event| serde_json::from_str(&event.data).unwrap())
+            .collect();
+            assert_eq!(events[0]["message"]["usage"], expected);
+            assert_eq!(
+                events
+                    .iter()
+                    .find(|e| e["type"] == "message_delta")
+                    .unwrap()["usage"],
+                expected
+            );
+        } else {
+            assert_eq!(
+                serde_json::from_slice::<Value>(&bytes).unwrap()["usage"],
+                expected
+            );
+        }
+    }
 }
 
 #[tokio::test]

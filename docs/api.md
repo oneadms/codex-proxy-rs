@@ -245,6 +245,14 @@ OAuth 账号使用 Responses 上游。入站路由不决定上游协议，实际
 同协议保留原生业务 wire，观测和计量不用于重建响应正文；跨协议按目标格式转换请求、完整响应及 SSE。
 Messages 与 Responses 的转换边界见 [Messages 请求](#messages-请求)，账号配置见[账号能力、导入与 OAuth](#账号能力导入与-oauth)
 
+### 下游缓存用量
+
+`cachedTokensMultiplierBps` 控制生成响应中返回给客户端的缓存读取量，取值为 0 到 10000 的整数，默认 10000。缓存命中数乘以该值再除以 10000，结果向下取整。例如倍率为 5000 时，上游命中 801 个 Token，下游收到 400 个
+
+Responses 的 `usage.input_tokens_details.cached_tokens`、Chat Completions 的 `usage.prompt_tokens_details.cached_tokens` 和 Messages 的 `usage.cache_read_input_tokens` 使用同一倍率，适用于 JSON、SSE 和 Responses WebSocket。OpenAI 响应中已有的 `cached_tokens_details` 分项及 `usage.cached_tokens`、`usage.prompt_cache_hit_tokens` 也按该倍率返回。若响应携带 NewAPI 优先读取的 `usage.billing_usage`，其中的缓存读取量同步折算。网关的请求记录与结算使用上游原始用量
+
+OpenAI 的输入总数包含缓存命中，减少返回的缓存数会增加下游按差额计算的普通输入数。Messages 的 `input_tokens` 单列普通输入，数值取自上游
+
 ### Chat Completions 请求
 
 `POST /v1/chat/completions` 接受 Chat 消息历史，转换为 Responses 请求执行，再交付 Chat 格式结果。
@@ -333,7 +341,7 @@ OpenAI 是此入口的兼容目标，混合分组沿用账号范围内的选路�
 不能据此推导所有 Provider 都具备相同的 Chat 能力
 
 公开的推理摘要和推理文本投影到 `message.reasoning_content` / `delta.reasoning_content`；
-推理和上下文压缩的 `encrypted_content` 不作为可读内容返回，密文回放应使用原生 Responses。实际推理用量与上游 Token 明细保留
+推理和上下文压缩的 `encrypted_content` 不作为可读内容返回，密文回放应使用原生 Responses。推理用量取自上游
 
 原生 `image_generation` 工具的图片结果通过网关扩展 `message.images` / `delta.images` 返回，
 每项为 `type: "image_url"` 和包含 data URL 的 `image_url` 对象；流中带图片 `index`，预览与最终结果可能更新同一项。
@@ -369,7 +377,7 @@ curl https://gateway.example.com/v1/messages \
 
 Messages 上游保留 `system`、工具、thinking、缓存控制和未知扩展字段，由上游判断具体能力。
 流式结果使用 `message_start`、`content_block_start/delta/stop`、`message_delta` 和 `message_stop` 等原生事件，
-同协议 SSE 保留原始事件帧；流结束不附加 OpenAI 的 `[DONE]`。`usage` 保留输入、输出及缓存用量，缺失值不补造
+同协议 SSE 保留原始事件帧，[下游缓存用量](#下游缓存用量)改写的帧按配置返回。流结束不附加 OpenAI 的 `[DONE]`，`usage` 缺失值不补造
 
 跨 Responses 与 Messages 转换参考 CLIProxyAPI（CPA）的字段映射与降级规则：文本、图片、文档、工具调用及结果按目标结构映射，
 无对应语义的可选字段或内容可能被忽略或降级，具体参数仍由目标上游校验。
@@ -2255,6 +2263,7 @@ HTTP 返回 `429`，`error.code` 为 `key_daily_budget_exceeded` 或 `key_weekly
 | [请求位置](#请求位置) | `requestLocationEnabled`、`requestLocation` |
 | [隐私策略](#隐私策略) | `codexPrivacyPolicy` |
 | [OpenAI 遥测](#openai-遥测) | `openaiTelemetryEnabled` |
+| [Codex 系统提示词](#codex-系统提示词) | `codexSystemPromptEnabled`、`codexSystemPromptMode` |
 | 模型映射 | `modelMappings` |
 | 凭据刷新 | `refreshMarginSeconds`、`refreshConcurrency` |
 | [并发与排队](#并发与排队) | `maxConcurrentPerAccount`、`maxWaitingPerKey`、`maxWaitingPerAccount`、`openaiGuardianReservedConcurrency`、`keyQueueTimeoutSeconds`、`accountQueueTimeoutSeconds`、`switchAccountOnQueueFailure` |
@@ -2262,6 +2271,7 @@ HTTP 返回 `429`，`error.code` 为 `key_daily_budget_exceeded` 或 `key_weekly
 | [亲和与换号](#账号亲和与换号) | `openaiAccountAffinity`、`openaiSessionAffinityTtlHours`、`maxAccountRotations` |
 | [调度策略](#智能调度) | `rotationStrategy`、`smartScheduling`、`quotaResetWindowWeights` |
 | [请求解压](#请求解压上限) | `responsesMaxDecompressedBodyBytes` |
+| [下游缓存用量](#下游缓存用量) | `cachedTokensMultiplierBps` |
 | [客户端门禁](#1-鉴权与公共约定) | `minCodexDesktopVersion`、`minCodexCliVersion` |
 | [历史保留](#历史保留) | `usageRetentionDays`、`opsEventRetentionDays`、`auditRetentionDays` |
 | [账号错误保护](#账号错误保护) | `accountErrorProtection` |
@@ -2276,6 +2286,14 @@ HTTP 返回 `429`，`error.code` 为 `key_daily_budget_exceeded` 或 `key_weekly
 保存后对新请求生效，已开始请求和重试沿用冻结设置；已排队事件与已采样指标继续导出。
 启动配置 `openai.telemetry.enabled: false` 仍关闭全部遥测，运行开关不能开启被启动配置禁用的出口。
 事件范围、请求同意字段与导出配置见[部署文档](../deploy/README.md#codex-传输遥测)，客户端事实字段见[指标采样](openai-telemetry.md#客户端事实合同)
+
+### Codex 系统提示词
+
+`codexSystemPromptEnabled` 默认 `true`，控制发送到 Codex OAuth 上游的 Responses 请求是否处理系统提示词。关闭时保留客户端原始提示词和请求正文
+
+`codexSystemPromptMode` 默认 `adaptive`，可取 `adaptive` 或 `force`。自适应模式仅在顶层 `instructions` 为空且 `input` 没有 `system` 或 `developer` 消息时补充默认 Codex 系统提示词；已有系统提示词保持原样。强制模式将顶层 `instructions` 替换为默认 Codex 系统提示词，并删除 `input` 中的 `system` 与 `developer` 消息
+
+设置保存后对新请求生效，已开始请求及其重试沿用请求开始时冻结的设置
 
 ### 历史保留
 

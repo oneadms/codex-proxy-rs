@@ -249,6 +249,10 @@ fn sdk_settings_contract_matches_host_declarations() {
             ][..],
         ),
         (
+            "../gateway-core/src/settings/values.rs",
+            &["CodexSystemPromptMode"][..],
+        ),
+        (
             "src/model/mod.rs",
             &["MutationActor", "MutationContext"][..],
         ),

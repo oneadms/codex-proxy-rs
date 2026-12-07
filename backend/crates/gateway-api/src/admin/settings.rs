@@ -37,6 +37,9 @@ pub type ProviderRequestProfileUpdates =
 #[serde(rename_all = "camelCase")]
 pub struct RuntimeSettingsFields {
     pub openai_telemetry_enabled: bool,
+    pub codex_system_prompt_enabled: bool,
+    pub codex_system_prompt_mode: gateway_core::settings::CodexSystemPromptMode,
+    pub cached_tokens_multiplier_bps: u32,
     pub codex_privacy_policy: gateway_core::settings::privacy::CodexPrivacyPolicy,
     pub request_location_enabled: bool,
     pub request_location: gateway_core::account::RequestLocation,
@@ -598,6 +601,7 @@ fn map_wire_error(error: WireValidationError) -> AdminError {
         "settingsOpsRetentionOverflow" => "运维事件保留天数不合法".to_owned(),
         "settingsAuditRetentionOverflow" => "审计记录保留天数不合法".to_owned(),
         "requestLocation" => "请求位置的国家代码、地区或城市不合法".to_owned(),
+        "cachedTokensMultiplierBps" => "缓存 Token 返回倍率须为 0 到 10000 的万分比整数".to_owned(),
         "providerRequestProfiles" => "服务商客户端身份配置无效或字段冲突".to_owned(),
         "minCodexDesktopVersion" => "Codex Desktop 最低版本格式不合法".to_owned(),
         "minCodexCliVersion" => "Codex CLI 最低版本格式不合法".to_owned(),
@@ -749,6 +753,9 @@ impl RuntimeSettingsFields {
     ) -> Result<gateway_admin::model::settings::RuntimeSettingsValues, WireValidationError> {
         let values = gateway_admin::model::settings::RuntimeSettingsValues {
             openai_telemetry_enabled: self.openai_telemetry_enabled,
+            codex_system_prompt_enabled: self.codex_system_prompt_enabled,
+            codex_system_prompt_mode: self.codex_system_prompt_mode,
+            cached_tokens_multiplier_bps: self.cached_tokens_multiplier_bps,
             codex_privacy_policy: self.codex_privacy_policy,
             request_location_enabled: self.request_location_enabled,
             request_location: self
@@ -800,6 +807,9 @@ impl From<gateway_admin::model::settings::RuntimeSettingsValues> for RuntimeSett
     fn from(settings: gateway_admin::model::settings::RuntimeSettingsValues) -> Self {
         crate::admin::settings::RuntimeSettingsFields {
             openai_telemetry_enabled: settings.openai_telemetry_enabled,
+            codex_system_prompt_enabled: settings.codex_system_prompt_enabled,
+            codex_system_prompt_mode: settings.codex_system_prompt_mode,
+            cached_tokens_multiplier_bps: settings.cached_tokens_multiplier_bps,
             codex_privacy_policy: settings.codex_privacy_policy,
             request_location_enabled: settings.request_location_enabled,
             request_location: settings.request_location,
@@ -839,6 +849,7 @@ impl From<gateway_admin::model::settings::RuntimeSettingsValues> for RuntimeSett
 
 fn settings_validation_error(field: &'static str) -> WireValidationError {
     WireValidationError::new(match field {
+        "cached_tokens_multiplier_bps" => "cachedTokensMultiplierBps",
         "account_error_protection" => "accountErrorProtection",
         "account_connection_test_prompt" => "accountConnectionTestPrompt",
         "account_warmup_enabled" => "accountWarmupEnabled",

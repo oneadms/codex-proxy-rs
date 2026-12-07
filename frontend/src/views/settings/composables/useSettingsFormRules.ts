@@ -3,6 +3,7 @@ import type { useSettingsForm } from './useSettingsForm'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { protectionPolicyError, trimProtectionText } from '../components/error-protection/form'
+import { parseMultiplier } from '../pricing/model'
 import { isSemver } from '../utils/version'
 
 type SettingsForm = ReturnType<typeof useSettingsForm>['form']
@@ -25,6 +26,11 @@ export function useSettingsFormRules(form: () => SettingsForm) {
   })
 
   return computed<FormRules<SettingsForm>>(() => ({
+    'cachedTokensMultiplier': {
+      validator: (_rule, value: string) => (parseMultiplier(value) ?? Infinity) <= 10_000,
+      message: t('settings.cacheUsage.invalidMultiplier'),
+      trigger: ['blur', 'change'],
+    },
     'refreshMarginSeconds': integer(0, Number.MAX_SAFE_INTEGER, t('settings.form.invalidRefreshSettings')),
     'refreshConcurrency': integer(0, 4_294_967_295, t('settings.form.invalidRefreshSettings')),
     'maxConcurrentPerAccount': integer(0, 4_294_967_295, t('settings.form.invalidConcurrency')),

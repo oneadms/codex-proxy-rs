@@ -36,6 +36,9 @@ impl CompiledSettings {
         if settings.account_error_protection_revision == 0 {
             return Err(InvalidSettings);
         }
+        if settings.cached_tokens_multiplier_bps > super::default_cached_tokens_multiplier_bps() {
+            return Err(InvalidSettings);
+        }
         settings
             .account_error_protection
             .validate()

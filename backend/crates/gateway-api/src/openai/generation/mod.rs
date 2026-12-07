@@ -1,5 +1,6 @@
 //! 生成与计数协议共用的解码事实和 HTTP 执行边界
 
+pub(in crate::openai) mod cache_usage;
 pub(crate) mod http;
 mod request;
 mod response;

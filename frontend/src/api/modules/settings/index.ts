@@ -22,6 +22,7 @@ export function detectRequestLocation() {
 export type AccountAffinity = 'relaxed' | 'preferred' | 'strict'
 
 export type RotationStrategy = 'smart' | 'quota_reset_priority' | 'round_robin' | 'sticky'
+export type CodexSystemPromptMode = 'adaptive' | 'force'
 
 export interface ResetWindowWeights {
   fiveHour: number
@@ -41,6 +42,9 @@ export interface SmartSchedulingConfig {
 
 export interface RuntimeSettings {
   openaiTelemetryEnabled: boolean
+  codexSystemPromptEnabled: boolean
+  codexSystemPromptMode: CodexSystemPromptMode
+  cachedTokensMultiplierBps: number
   configRevision: number
   smartScheduling: SmartSchedulingConfig
   smartSchedulingDefaults: SmartSchedulingConfig

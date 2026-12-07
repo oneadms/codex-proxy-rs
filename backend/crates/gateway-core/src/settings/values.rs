@@ -4,11 +4,46 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use crate::identity::ProviderKind;
 
+/// Codex 系统提示词的出站处理方式
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CodexSystemPromptMode {
+    /// 没有下游提示词时补充默认提示词
+    #[default]
+    Adaptive,
+    /// 无论下游是否提供提示词都使用默认提示词
+    Force,
+}
+
+impl CodexSystemPromptMode {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Adaptive => "adaptive",
+            Self::Force => "force",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "adaptive" => Some(Self::Adaptive),
+            "force" => Some(Self::Force),
+            _ => None,
+        }
+    }
+}
+
 /// 请求可覆盖的运行设置事实；编译产物不能反向改写本值
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SettingsValues {
     pub(crate) openai_telemetry_enabled: bool,
+    #[serde(default = "default_codex_system_prompt_enabled")]
+    pub(crate) codex_system_prompt_enabled: bool,
+    #[serde(default)]
+    pub(crate) codex_system_prompt_mode: CodexSystemPromptMode,
+    #[serde(default = "default_cached_tokens_multiplier_bps")]
+    pub(crate) cached_tokens_multiplier_bps: u32,
     #[serde(default)]
     pub(crate) account_error_protection: crate::account::AccountErrorProtection,
     #[serde(skip, default = "initial_protection_revision")]
@@ -43,7 +78,52 @@ fn initial_protection_revision() -> u64 {
     1
 }
 
+/// 默认启用 Codex 系统提示词处理
+#[must_use]
+pub const fn default_codex_system_prompt_enabled() -> bool {
+    true
+}
+
+/// 万分比为一倍时按上游原值返回缓存读取量
+#[must_use]
+pub const fn default_cached_tokens_multiplier_bps() -> u32 {
+    10_000
+}
+
 impl SettingsValues {
+    #[must_use]
+    pub const fn with_codex_system_prompt_enabled(mut self, enabled: bool) -> Self {
+        self.codex_system_prompt_enabled = enabled;
+        self
+    }
+
+    #[must_use]
+    pub const fn codex_system_prompt_enabled(&self) -> bool {
+        self.codex_system_prompt_enabled
+    }
+
+    #[must_use]
+    pub const fn with_codex_system_prompt_mode(mut self, mode: CodexSystemPromptMode) -> Self {
+        self.codex_system_prompt_mode = mode;
+        self
+    }
+
+    #[must_use]
+    pub const fn codex_system_prompt_mode(&self) -> CodexSystemPromptMode {
+        self.codex_system_prompt_mode
+    }
+
+    #[must_use]
+    pub const fn with_cached_tokens_multiplier_bps(mut self, bps: u32) -> Self {
+        self.cached_tokens_multiplier_bps = bps;
+        self
+    }
+
+    #[must_use]
+    pub const fn cached_tokens_multiplier_bps(&self) -> u32 {
+        self.cached_tokens_multiplier_bps
+    }
+
     #[must_use]
     pub const fn with_openai_telemetry_enabled(mut self, enabled: bool) -> Self {
         self.openai_telemetry_enabled = enabled;
@@ -205,6 +285,9 @@ impl SettingsValues {
     ) -> Self {
         Self {
             openai_telemetry_enabled: true,
+            codex_system_prompt_enabled: default_codex_system_prompt_enabled(),
+            codex_system_prompt_mode: CodexSystemPromptMode::default(),
+            cached_tokens_multiplier_bps: default_cached_tokens_multiplier_bps(),
             account_error_protection: Default::default(),
             account_error_protection_revision: 1,
             request_profiles: Arc::default(),

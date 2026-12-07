@@ -341,6 +341,21 @@
     "advanceUsageTimeMinutes": "提前使用時間（分鐘）",
     "resetCardAdvanceTime": "重置卡提前使用時間",
     "remainingWeeklyQuotaLimit": "剩餘周額度上限（%）",
+    "cacheUsage": {
+      "title": "下游快取用量",
+      "multiplier": "快取 Token 回傳倍率",
+      "help": "0.5 表示向用戶端回傳一半快取命中數，閘道按上游原始用量結算",
+      "invalidMultiplier": "請輸入 0 到 1 之間的倍率，最多四位小數"
+    },
+    "codexSystemPrompt": {
+      "title": "Codex 系統提示詞",
+      "description": "控制發送到 Codex 上游的預設系統提示詞",
+      "enabled": "啟用系統提示詞改寫",
+      "mode": "改寫模式",
+      "adaptive": "自適應",
+      "force": "強制改寫",
+      "help": "自適應模式僅在請求沒有系統提示詞時補充，強制改寫會替換現有系統提示詞"
+    },
     "responseLimit": {
       "requestBodyLimit": "請求體限制",
       "description": "限制 Responses 請求解壓後的請求體大小",

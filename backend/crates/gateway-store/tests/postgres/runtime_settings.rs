@@ -23,6 +23,9 @@ pub(super) fn settings_with_margin(refresh_margin_seconds: u64) -> RuntimeSettin
         ]),
         values: gateway_admin::model::settings::RuntimeSettingsValues {
             openai_telemetry_enabled: true,
+            codex_system_prompt_enabled: true,
+            codex_system_prompt_mode: gateway_core::settings::CodexSystemPromptMode::Adaptive,
+            cached_tokens_multiplier_bps: 10_000,
             codex_privacy_policy: Default::default(),
             request_location_enabled: false,
             request_location: Default::default(),
@@ -106,6 +109,43 @@ async fn openai_telemetry_setting_reaches_runtime_snapshots_and_background_polic
             enabled
         );
     }
+    database.close().await;
+}
+
+#[tokio::test]
+async fn cached_tokens_multiplier_round_trips_and_reaches_request_snapshots() {
+    use gateway_store::postgres::{PgRuntimeSnapshotRepository, RuntimeSnapshotRepository};
+    let Some(database) = TestDatabase::create("cached_tokens_multiplier").await else {
+        return;
+    };
+    let repository = PgRuntimeSettingsRepository::new(database.pool.clone());
+    assert_eq!(
+        repository
+            .load_runtime_settings()
+            .await
+            .unwrap()
+            .values
+            .cached_tokens_multiplier_bps,
+        10_000
+    );
+    let mut update = settings_with_margin(300);
+    update.values.cached_tokens_multiplier_bps = 4321;
+    let revision = repository.update_runtime_settings(update).await.unwrap();
+    assert_eq!(
+        repository
+            .load_runtime_settings()
+            .await
+            .unwrap()
+            .values
+            .cached_tokens_multiplier_bps,
+        4321
+    );
+    let snapshot = PgRuntimeSnapshotRepository::new(database.pool.clone())
+        .load_runtime_snapshot()
+        .await
+        .unwrap();
+    assert_eq!(snapshot.config_revision, revision);
+    assert_eq!(snapshot.settings.cached_tokens_multiplier_bps(), 4321);
     database.close().await;
 }
 

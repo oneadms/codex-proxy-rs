@@ -11,6 +11,8 @@ import AccountAffinityCard from './components/AccountAffinityCard.vue'
 import AccountConnectionTestCard from './components/AccountConnectionTestCard.vue'
 import AccountWarmupCard from './components/AccountWarmupCard.vue'
 import SettingsBackupSection from './components/backup/SettingsBackupSection.vue'
+import CacheUsageCard from './components/CacheUsageCard.vue'
+import CodexSystemPromptCard from './components/CodexSystemPromptCard.vue'
 import ClientProfileCard from './components/ClientProfileCard.vue'
 import ConcurrencyPolicyCard from './components/ConcurrencyPolicyCard.vue'
 import AccountErrorProtectionCard from './components/error-protection/AccountErrorProtectionCard.vue'
@@ -233,6 +235,11 @@ watch(section, (value) => {
             v-model="resetCreditLeadMinutesValue"
             v-model:on-low-weekly-quota="form.resetCreditOnLowWeeklyQuota"
             v-model:max-weekly-remaining-percent="resetCreditMaxWeeklyRemainingPercentValue"
+          />
+          <CacheUsageCard v-model="form.cachedTokensMultiplier" />
+          <CodexSystemPromptCard
+            v-model:enabled="form.codexSystemPromptEnabled"
+            v-model:mode="form.codexSystemPromptMode"
           />
           <RequestHistoryCard v-model="usageRetentionDaysValue" />
         </div>

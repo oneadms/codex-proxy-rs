@@ -574,6 +574,8 @@ impl ProviderCandidate {
 #[derive(Debug, Clone)]
 pub struct RoutingPlan {
     openai_telemetry_enabled: bool,
+    codex_system_prompt_enabled: bool,
+    codex_system_prompt_mode: crate::settings::CodexSystemPromptMode,
     account_error_protection: Arc<crate::account::CompiledAccountErrorProtection>,
     account_error_protection_revision: u64,
     request_body_limit: usize,
@@ -593,6 +595,16 @@ impl RoutingPlan {
     #[must_use]
     pub const fn openai_telemetry_enabled(&self) -> bool {
         self.openai_telemetry_enabled
+    }
+
+    #[must_use]
+    pub const fn codex_system_prompt_enabled(&self) -> bool {
+        self.codex_system_prompt_enabled
+    }
+
+    #[must_use]
+    pub const fn codex_system_prompt_mode(&self) -> crate::settings::CodexSystemPromptMode {
+        self.codex_system_prompt_mode
     }
 
     #[must_use]

@@ -283,6 +283,8 @@ impl ContinuationAttempt {
 #[derive(Debug, Clone)]
 pub struct RequestAttemptContext {
     openai_telemetry_enabled: bool,
+    codex_system_prompt_enabled: bool,
+    codex_system_prompt_mode: crate::settings::CodexSystemPromptMode,
     account_error_protection: Option<account_protection::ProtectionContext>,
     request_body_limit: Option<usize>,
     lease_metadata: Option<Arc<crate::provider_ports::ProviderLeaseMetadata>>,
@@ -313,6 +315,17 @@ impl RequestAttemptContext {
     #[must_use]
     pub const fn with_openai_telemetry_enabled(mut self, enabled: bool) -> Self {
         self.openai_telemetry_enabled = enabled;
+        self
+    }
+
+    #[must_use]
+    pub const fn with_codex_system_prompt(
+        mut self,
+        enabled: bool,
+        mode: crate::settings::CodexSystemPromptMode,
+    ) -> Self {
+        self.codex_system_prompt_enabled = enabled;
+        self.codex_system_prompt_mode = mode;
         self
     }
 
@@ -406,6 +419,8 @@ impl RequestAttemptContext {
     pub fn new(request_id: ModelRequestId, client_api_key_ref: ClientApiKeyId) -> Self {
         Self {
             openai_telemetry_enabled: true,
+            codex_system_prompt_enabled: crate::settings::default_codex_system_prompt_enabled(),
+            codex_system_prompt_mode: crate::settings::CodexSystemPromptMode::default(),
             account_error_protection: None,
             response_control: None,
             request_body_limit: None,
@@ -673,6 +688,16 @@ impl AttemptContext {
     #[must_use]
     pub const fn openai_telemetry_enabled(&self) -> bool {
         self.request.openai_telemetry_enabled
+    }
+
+    #[must_use]
+    pub const fn codex_system_prompt_enabled(&self) -> bool {
+        self.request.codex_system_prompt_enabled
+    }
+
+    #[must_use]
+    pub const fn codex_system_prompt_mode(&self) -> crate::settings::CodexSystemPromptMode {
+        self.request.codex_system_prompt_mode
     }
 
     #[must_use]

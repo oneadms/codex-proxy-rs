@@ -280,6 +280,13 @@ impl MiddlewareFrame {
         &self.bytes
     }
 
+    /// 客户端协议投影只替换正文字节，保留宿主持有的帧信封与提交标记
+    #[must_use]
+    pub fn with_bytes(mut self, bytes: Bytes) -> Self {
+        self.bytes = bytes;
+        self
+    }
+
     #[must_use]
     pub const fn framing(&self) -> MiddlewareFraming {
         self.framing

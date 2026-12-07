@@ -648,6 +648,9 @@ impl SettingsStore for MemorySettingsStore {
             updated_at: Utc::now(),
             values: gateway_admin::model::settings::RuntimeSettingsValues {
                 openai_telemetry_enabled: command.values.openai_telemetry_enabled,
+                codex_system_prompt_enabled: command.values.codex_system_prompt_enabled,
+                codex_system_prompt_mode: command.values.codex_system_prompt_mode,
+                cached_tokens_multiplier_bps: command.values.cached_tokens_multiplier_bps,
                 codex_privacy_policy: command.values.codex_privacy_policy,
                 request_location_enabled: command.values.request_location_enabled,
                 request_location: command.values.request_location,
@@ -1931,6 +1934,9 @@ fn test_runtime_settings() -> RuntimeSettings {
         updated_at: Utc::now(),
         values: gateway_admin::model::settings::RuntimeSettingsValues {
             openai_telemetry_enabled: true,
+            codex_system_prompt_enabled: true,
+            codex_system_prompt_mode: gateway_core::settings::CodexSystemPromptMode::Adaptive,
+            cached_tokens_multiplier_bps: 10_000,
             codex_privacy_policy: Default::default(),
             request_location_enabled: false,
             request_location: Default::default(),

@@ -41,6 +41,9 @@ fn update_body() -> Value {
     json!({
         "configRevision": 7,
         "openaiTelemetryEnabled": true,
+        "codexSystemPromptEnabled": true,
+        "codexSystemPromptMode": "adaptive",
+        "cachedTokensMultiplierBps": 5000,
         "codexPrivacyPolicy": {"enabled":false,"onError":"skip_rule","rules":[]},
         "requestLocationEnabled": false,
         "requestLocation": {"country":"US", "region":"Ohio", "city":"Piketon", "timezone":"America/New_York"},
@@ -114,6 +117,62 @@ async fn openai_telemetry_setting_round_trips_with_revision_checks() {
         assert_eq!(stale.status(), StatusCode::CONFLICT);
         body["configRevision"] = saved["data"]["configRevision"].clone();
     }
+}
+
+#[tokio::test]
+async fn codex_system_prompt_settings_round_trip() {
+    let fixture = AdminTestFixture::new().await;
+    fixture.auth.insert_session("valid-session");
+    let mut body = update_body();
+    body["codexSystemPromptEnabled"] = json!(false);
+    body["codexSystemPromptMode"] = json!("force");
+
+    let response = app(fixture.state())
+        .oneshot(request(
+            Method::POST,
+            "/api/admin/settings/update",
+            Some(body),
+        ))
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let saved = response_json(response).await;
+    assert_eq!(saved["data"]["codexSystemPromptEnabled"], false);
+    assert_eq!(saved["data"]["codexSystemPromptMode"], "force");
+}
+
+#[tokio::test]
+async fn cached_tokens_multiplier_accepts_zero_and_rejects_values_above_one() {
+    let fixture = AdminTestFixture::new().await;
+    fixture.auth.insert_session("valid-session");
+    let app = app(fixture.state());
+    let mut body = update_body();
+    body["cachedTokensMultiplierBps"] = json!(10001);
+    let response = app
+        .clone()
+        .oneshot(request(
+            Method::POST,
+            "/api/admin/settings/update",
+            Some(body.clone()),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    body["cachedTokensMultiplierBps"] = json!(0);
+    let response = app
+        .oneshot(request(
+            Method::POST,
+            "/api/admin/settings/update",
+            Some(body),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        response_json(response).await["data"]["cachedTokensMultiplierBps"],
+        0
+    );
 }
 
 #[tokio::test]

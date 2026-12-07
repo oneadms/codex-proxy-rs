@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use super::{
     chat_request, completed, created,
-    http::{Fixture, json_body},
+    http::{Execution, Fixture, json_body},
     message, wire,
 };
 
@@ -59,6 +59,90 @@ async fn json_projects_public_identity_text_and_actual_usage() {
         json!({"prompt_tokens":11,"completion_tokens":7,"total_tokens":18,
         "prompt_tokens_details":{"cached_tokens":3},"completion_tokens_details":{"reasoning_tokens":2}})
     );
+}
+
+#[tokio::test]
+async fn cached_tokens_multiplier_scales_only_reported_reads_in_chat_and_responses() {
+    use axum::{body::Body, http::Request};
+    use gateway_protocol::openai::sse::parse_sse_events;
+    use tower::ServiceExt as _;
+
+    let terminal = wire(
+        "response.completed",
+        json!({"response": {
+            "id":"resp_chat_test", "object":"response", "model":"upstream-model", "status":"completed",
+            "output":[message("ok")], "usage": {
+                "input_tokens":11,"output_tokens":7,"total_tokens":18,"prompt_cache_hit_tokens":3,
+                "input_tokens_details":{"cached_tokens":3,"image_tokens":4,"cache_write_tokens":2,
+                    "cached_tokens_details":{"image_tokens":3,"text_tokens":0}},
+                "billing_usage":{"source":"oai_responses","openai_usage":{"input_tokens":11,
+                    "input_tokens_details":{"cached_tokens":3,"cache_write_tokens":2}}},
+                "output_tokens_details":{"reasoning_tokens":2}
+            }
+        }}),
+    );
+    for chat in [false, true] {
+        for streaming in [false, true] {
+            for (bps, cached) in [(0, 0), (5_000, 1), (10_000, 3)] {
+                let mut execution = Execution::new(Session::new(vec![created(), terminal.clone()]));
+                execution.client = crate::openai::authenticated_client_with_cache_multiplier(
+                    "sk_chat_fixture",
+                    bps,
+                );
+                let fixture = Fixture::with_execution(execution).await;
+                let response = if chat {
+                    let mut request = chat_request(streaming);
+                    if streaming {
+                        request["stream_options"] = json!({"include_usage":true});
+                    }
+                    fixture.post(request).await
+                } else {
+                    let request = Request::post("/v1/responses")
+                        .header("authorization", "Bearer sk_chat_fixture")
+                        .header("content-type", "application/json")
+                        .body(Body::from(
+                            json!({"model":"model-a","input":"hello","stream":streaming})
+                                .to_string(),
+                        ))
+                        .unwrap();
+                    fixture.router.oneshot(request).await.unwrap()
+                };
+                assert_eq!(response.status(), StatusCode::OK);
+                let usage = if streaming {
+                    let bytes = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+                    parse_sse_events(std::str::from_utf8(&bytes).unwrap())
+                        .unwrap()
+                        .into_iter()
+                        .find_map(|event| {
+                            let value: Value = serde_json::from_str(&event.data).unwrap();
+                            value
+                                .pointer(if chat { "/usage" } else { "/response/usage" })
+                                .filter(|v| v.is_object())
+                                .cloned()
+                        })
+                        .expect("stream reports usage")
+                } else {
+                    json_body(response).await["usage"].clone()
+                };
+                let expected_details = json!({"cached_tokens":cached,"image_tokens":4,"cache_write_tokens":2,
+                    "cached_tokens_details":{"image_tokens":cached,"text_tokens":0}});
+                if chat {
+                    assert_eq!(
+                        usage,
+                        json!({"prompt_tokens":11,"completion_tokens":7,"total_tokens":18,"prompt_tokens_details":expected_details,"completion_tokens_details":{"reasoning_tokens":2}})
+                    );
+                } else {
+                    assert_eq!(
+                        usage,
+                        json!({"input_tokens":11,"output_tokens":7,"total_tokens":18,"prompt_cache_hit_tokens":cached,
+                            "input_tokens_details":expected_details,"output_tokens_details":{"reasoning_tokens":2},
+                            "billing_usage":{"source":"oai_responses","openai_usage":{"input_tokens":11,
+                                "input_tokens_details":{"cached_tokens":cached,"cache_write_tokens":2}}}})
+                    );
+                }
+            }
+        }
+    }
 }
 
 #[tokio::test]

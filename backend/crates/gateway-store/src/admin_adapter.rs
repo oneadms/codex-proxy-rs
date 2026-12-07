@@ -94,6 +94,9 @@ impl SettingsStore for AdminSettingsStoreAdapter {
                 "1",
                 vec![
                     "openai_telemetry_enabled".to_owned(),
+                    "codex_system_prompt_enabled".to_owned(),
+                    "codex_system_prompt_mode".to_owned(),
+                    "cached_tokens_multiplier_bps".to_owned(),
                     "provider_request_profiles_json".to_owned(),
                     "request_location_enabled".to_owned(),
                     "request_location_json".to_owned(),

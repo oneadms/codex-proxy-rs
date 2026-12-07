@@ -326,6 +326,10 @@ async fn settings_should_reject_zero_refresh_margin_before_store_call() {
                 rotation_strategy: RotationStrategy::Smart,
                 values: gateway_admin::model::settings::RuntimeSettingsValues {
                     openai_telemetry_enabled: true,
+                    codex_system_prompt_enabled: true,
+                    codex_system_prompt_mode:
+                        gateway_core::settings::CodexSystemPromptMode::Adaptive,
+                    cached_tokens_multiplier_bps: 10_000,
                     codex_privacy_policy: Default::default(),
                     request_location_enabled: false,
                     request_location: Default::default(),

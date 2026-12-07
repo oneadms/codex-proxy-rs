@@ -46,6 +46,9 @@ pub use gateway_core::account::RotationStrategy;
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RuntimeSettingsValues {
     pub openai_telemetry_enabled: bool,
+    pub codex_system_prompt_enabled: bool,
+    pub codex_system_prompt_mode: gateway_core::settings::CodexSystemPromptMode,
+    pub cached_tokens_multiplier_bps: u32,
     pub codex_privacy_policy: gateway_core::settings::privacy::CodexPrivacyPolicy,
     pub request_location_enabled: bool,
     pub request_location: gateway_core::account::RequestLocation,
@@ -193,6 +196,11 @@ impl From<RuntimeSettings> for ReplaceRuntimeSettings {
 impl RuntimeSettingsValues {
     /// 校验共同事实，返回字段名供边界转换错误；SQL 类型转换仍由 Store 处理
     pub fn validate(&self) -> Result<(), &'static str> {
+        if self.cached_tokens_multiplier_bps
+            > gateway_core::settings::default_cached_tokens_multiplier_bps()
+        {
+            return Err("cached_tokens_multiplier_bps");
+        }
         if self.account_connection_test_prompt.trim().is_empty() {
             return Err("account_connection_test_prompt");
         }
